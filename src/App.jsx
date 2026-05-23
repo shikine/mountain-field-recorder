@@ -273,7 +273,7 @@ function buildRecordingsGeoJson(points) {
 
 function buildMapPopup(point) {
   const audio = point.audioUrl
-    ? `<audio controls preload="none" src="${escapeHtml(point.audioUrl)}" style="display:block;width:220px;margin-top:8px"></audio>`
+    ? `<audio controls preload="none" src="${escapeHtml(point.audioUrl)}" style="display:block;width:100%;max-width:220px;margin-top:8px"></audio>`
     : "";
 
   return [
@@ -362,7 +362,7 @@ function LeafletRecordingMap({ points }) {
   }, [points]);
 
   return (
-    <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+    <Card className="min-w-0 border border-white/10 bg-white/[0.07] text-white shadow-xl">
       <CardContent className="p-3 sm:p-5">
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
@@ -370,14 +370,14 @@ function LeafletRecordingMap({ points }) {
             <h2 className="text-base font-semibold">地図</h2>
             <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-stone-300">{points.length} pins</span>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button onClick={() => downloadBlob("field-recording-points.geojson", new Blob([JSON.stringify(buildRecordingsGeoJson(points), null, 2)], { type: "application/geo+json;charset=utf-8" }))} disabled={points.length === 0} variant="secondary" className="rounded-2xl bg-white/10 text-white hover:bg-white/20 disabled:opacity-40">
+          <div className="grid w-full min-w-0 grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-row">
+            <Button onClick={() => downloadBlob("field-recording-points.geojson", new Blob([JSON.stringify(buildRecordingsGeoJson(points), null, 2)], { type: "application/geo+json;charset=utf-8" }))} disabled={points.length === 0} variant="secondary" className="min-w-0 rounded-xl bg-white/10 px-2 text-xs text-white hover:bg-white/20 disabled:opacity-40 sm:px-4 sm:text-sm">
               <Download className="mr-2 h-4 w-4" />
               GeoJSON
             </Button>
-            <a href={osmUrl} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center rounded-2xl bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/20">
+            <a href={osmUrl} target="_blank" rel="noreferrer" className="inline-flex min-w-0 items-center justify-center rounded-xl bg-white/10 px-2 py-2 text-xs font-medium text-white transition hover:bg-white/20 sm:px-4 sm:text-sm">
               <ExternalLink className="mr-2 h-4 w-4" />
-              OpenStreetMap
+              <span className="truncate">OpenStreetMap</span>
             </a>
           </div>
         </div>
@@ -388,11 +388,11 @@ function LeafletRecordingMap({ points }) {
         <div ref={mapRef} className="h-[18rem] overflow-hidden bg-stone-950/60 sm:h-[22rem]" />
 
         {points.length > 0 && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {points.slice(0, 6).map((point) => (
-              <div key={point.id} className="rounded-2xl bg-stone-950/50 p-3 text-xs text-stone-300">
+              <div key={point.id} className="min-w-0 rounded-xl bg-stone-950/50 p-3 text-xs text-stone-300">
                 <div className="truncate font-medium text-white">{point.title}</div>
-                <div className="mt-1">{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</div>
+                <div className="mt-1 truncate">{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</div>
               </div>
             ))}
           </div>
@@ -759,8 +759,8 @@ export default function MountainFieldRecorderPrototype() {
   };
 
   return (
-    <div className="min-h-screen bg-stone-950 text-stone-50">
-      <main className="mx-auto max-w-5xl px-3 py-3 sm:px-6 sm:py-5 lg:px-8">
+    <div className="min-h-screen overflow-x-hidden bg-stone-950 text-stone-50">
+      <main className="mx-auto max-w-5xl overflow-x-hidden px-3 py-3 sm:px-6 sm:py-5 lg:px-8">
         <header className="mb-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-xs text-stone-400">
@@ -778,7 +778,7 @@ export default function MountainFieldRecorderPrototype() {
         {error && <div className="mb-3 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs leading-5 text-red-100">{error}</div>}
 
         <section className="grid gap-3 lg:grid-cols-[1fr_0.86fr]">
-          <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+          <Card className="min-w-0 border border-white/10 bg-white/[0.07] text-white shadow-xl">
             <CardContent className="p-3 sm:p-5">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
@@ -837,7 +837,7 @@ export default function MountainFieldRecorderPrototype() {
             </CardContent>
           </Card>
 
-          <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+          <Card className="min-w-0 border border-white/10 bg-white/[0.07] text-white shadow-xl">
             <CardContent className="p-3 sm:p-5">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-semibold">
@@ -898,19 +898,19 @@ export default function MountainFieldRecorderPrototype() {
         </details>
 
         <section className="mt-3">
-          <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+          <Card className="min-w-0 border border-white/10 bg-white/[0.07] text-white shadow-xl">
             <CardContent className="p-3 sm:p-5">
-              <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0 flex items-center gap-2">
                   <ListMusic className="h-4 w-4" />
                   <h2 className="text-base font-semibold">録音一覧</h2>
                 </div>
-                <div className="flex gap-2">
-                  <Button onClick={downloadMetadata} disabled={recordings.length === 0} variant="secondary" className="h-9 rounded-xl px-3 text-xs">
+                <div className="flex shrink-0 gap-2">
+                  <Button onClick={downloadMetadata} disabled={recordings.length === 0} variant="secondary" className="h-9 rounded-xl px-2 text-xs sm:px-3">
                     <Download className="mr-1.5 h-3.5 w-3.5" />
                     CSV
                   </Button>
-                  <Button onClick={clearAllRecordings} disabled={recordings.length === 0} variant="secondary" className="h-9 rounded-xl px-3 text-xs hover:bg-red-500/30">
+                  <Button onClick={clearAllRecordings} disabled={recordings.length === 0} variant="secondary" className="h-9 rounded-xl px-2 text-xs hover:bg-red-500/30 sm:px-3">
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -919,31 +919,31 @@ export default function MountainFieldRecorderPrototype() {
               {recordings.length === 0 ? (
                 <div className="border border-dashed border-white/15 bg-stone-950/40 p-5 text-center text-sm text-stone-400">No recordings yet.</div>
               ) : (
-                <div className="grid gap-2">
+                <div className="grid min-w-0 gap-2">
                   {recordings.map((item) => (
-                    <div key={item.id} className="border border-white/10 bg-stone-950/50 p-3">
-                      <div className="flex items-start justify-between gap-3">
+                    <div key={item.id} className="min-w-0 overflow-hidden border border-white/10 bg-stone-950/50 p-3">
+                      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="truncate text-sm font-semibold">{item.title}</h3>
-                            <span className="bg-white/10 px-2 py-1 text-xs text-stone-300">{formatTime(item.duration)}</span>
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <h3 className="min-w-0 max-w-full truncate text-sm font-semibold">{item.title}</h3>
+                            <span className="shrink-0 bg-white/10 px-2 py-1 text-xs text-stone-300">{formatTime(item.duration)}</span>
                           </div>
-                          <div className="mt-1 text-xs text-stone-400">{formatDateTime(item.createdAt)} / {item.target} / {item.weather}{item.place ? " / " + item.place : ""}</div>
-                          {item.memo && <p className="mt-2 text-sm leading-5 text-stone-300">{item.memo}</p>}
-                          <div className="mt-2 flex flex-wrap gap-1.5">
+                          <div className="mt-1 break-words text-xs leading-5 text-stone-400">{formatDateTime(item.createdAt)} / {item.target} / {item.weather}{item.place ? " / " + item.place : ""}</div>
+                          {item.memo && <p className="mt-2 break-words text-sm leading-5 text-stone-300">{item.memo}</p>}
+                          <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
                             {item.tags.map((tag) => <span key={tag} className="bg-emerald-300/15 px-2 py-1 text-xs text-emerald-100">#{tag}</span>)}
                           </div>
                         </div>
                         <div className="flex shrink-0 gap-1.5">
-                          <Button onClick={() => downloadRecording(item)} className="h-9 rounded-xl px-3 text-xs">
+                          <Button onClick={() => downloadRecording(item)} className="h-9 rounded-xl px-2 text-xs sm:px-3">
                             <Download className="h-3.5 w-3.5" />
                           </Button>
-                          <Button onClick={() => deleteRecording(item.id)} variant="secondary" className="h-9 rounded-xl px-3 hover:bg-red-500/30">
+                          <Button onClick={() => deleteRecording(item.id)} variant="secondary" className="h-9 rounded-xl px-2 hover:bg-red-500/30 sm:px-3">
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </div>
-                      <audio src={item.url} controls className="mt-3 w-full" />
+                      <audio src={item.url} controls className="mt-3 block w-full max-w-full" />
                     </div>
                   ))}
                 </div>
