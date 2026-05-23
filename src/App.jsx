@@ -1,6 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { MapPin, Mic, Square, Play, Pause, Download, Trash2, CloudSun, Tag, Navigation, Waves, Bird, Wind, Bug, Trees, Save, ListMusic, Clock, FileText, Database } from "lucide-react";
+import { MapPin, Mic, Square, Play, Pause, Download, Trash2, CloudSun, Tag, Navigation, Waves, Bird, Wind, Bug, Trees, Save, ListMusic, Clock, FileText, Database, ExternalLink } from "lucide-react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
 function cx(...classes) {
   return classes.filter(Boolean).join(" ");
@@ -57,6 +62,17 @@ function getSupportedMimeType() {
   return MIME_CANDIDATES.find((type) => MediaRecorder.isTypeSupported(type)) || "";
 }
 
+function getDeviceStatus() {
+  const mimeType = getSupportedMimeType();
+  return {
+    secure: typeof window !== "undefined" ? window.isSecureContext : false,
+    mediaDevices: typeof navigator !== "undefined" ? !!navigator.mediaDevices?.getUserMedia : false,
+    mediaRecorder: typeof window !== "undefined" ? !!window.MediaRecorder : false,
+    mimeType: mimeType || "browser default",
+    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
+  };
+}
+
 function getRecorderFileExtension(mimeType) {
   if (!mimeType) return "webm";
   if (mimeType.includes("mp4")) return "m4a";
@@ -68,6 +84,14 @@ function getRecorderFileExtension(mimeType) {
 const DB_NAME = "mountain-field-recorder-db";
 const DB_VERSION = 1;
 const STORE_NAME = "recordings";
+const TAKENOKO_TILE_URL = import.meta.env.VITE_TAKENOKO_TILE_URL || "";
+const TAKENOKO_TILE_ATTRIBUTION = import.meta.env.VITE_TAKENOKO_TILE_ATTRIBUTION || "takenoko-map";
+
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+});
 
 function formatTime(seconds) {
   const h = String(Math.floor(seconds / 3600)).padStart(2, "0");
@@ -93,6 +117,15 @@ function safeFileName(name) {
     result = result.split(char).join("-");
   });
   return result.split(" ").filter(Boolean).join("-").slice(0, 60);
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 function openRecorderDb() {
@@ -181,6 +214,181 @@ async function idbClearRecordings() {
   });
 }
 
+function getRecordingMapPoints(recordings) {
+  return recordings
+    .filter((item) => Number.isFinite(item.location?.lat) && Number.isFinite(item.location?.lng))
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      place: item.place,
+      lat: item.location.lat,
+      lng: item.location.lng,
+      createdAt: item.createdAt,
+    }));
+}
+
+function buildOpenStreetMapUrl(points) {
+  if (points.length === 0) return "https://www.openstreetmap.org";
+
+  const bounds = points.reduce(
+    (acc, point) => ({
+      minLat: Math.min(acc.minLat, point.lat),
+      minLng: Math.min(acc.minLng, point.lng),
+      maxLat: Math.max(acc.maxLat, point.lat),
+      maxLng: Math.max(acc.maxLng, point.lng),
+    }),
+    { minLat: points[0].lat, minLng: points[0].lng, maxLat: points[0].lat, maxLng: points[0].lng }
+  );
+
+  const params = new URLSearchParams({
+    mlat: String(points[0].lat),
+    mlon: String(points[0].lng),
+  });
+
+  if (points.length > 1) {
+    params.set("bbox", `${bounds.minLng},${bounds.minLat},${bounds.maxLng},${bounds.maxLat}`);
+  }
+
+  return `https://www.openstreetmap.org/?${params.toString()}#map=15/${points[0].lat}/${points[0].lng}`;
+}
+
+function buildRecordingsGeoJson(points) {
+  return {
+    type: "FeatureCollection",
+    features: points.map((point) => ({
+      type: "Feature",
+      geometry: {
+        type: "Point",
+        coordinates: [point.lng, point.lat],
+      },
+      properties: {
+        id: point.id,
+        title: point.title,
+        place: point.place,
+        createdAt: point.createdAt?.toISOString?.() || "",
+      },
+    })),
+  };
+}
+
+function downloadBlob(filename, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function LeafletRecordingMap({ points }) {
+  const mapRef = useRef(null);
+  const mapInstanceRef = useRef(null);
+  const baseLayerRef = useRef(null);
+  const markerRefs = useRef([]);
+  const osmUrl = useMemo(() => buildOpenStreetMapUrl(points), [points]);
+
+  useEffect(() => {
+    if (!mapRef.current || mapInstanceRef.current) return;
+
+    mapInstanceRef.current = L.map(mapRef.current, {
+      zoomControl: true,
+      scrollWheelZoom: true,
+    }).setView([35.681236, 139.767125], 12);
+
+    const tileUrl = TAKENOKO_TILE_URL || "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+    const attribution = TAKENOKO_TILE_URL
+      ? `${TAKENOKO_TILE_ATTRIBUTION} | &copy; OpenStreetMap contributors`
+      : "&copy; OpenStreetMap contributors";
+
+    baseLayerRef.current = L.tileLayer(tileUrl, {
+      maxZoom: 19,
+      attribution,
+    }).addTo(mapInstanceRef.current);
+
+    return () => {
+      mapInstanceRef.current?.remove();
+      mapInstanceRef.current = null;
+      baseLayerRef.current = null;
+      markerRefs.current = [];
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    markerRefs.current.forEach((marker) => marker.remove());
+    markerRefs.current = [];
+
+    if (points.length === 0) return;
+
+    const bounds = L.latLngBounds(points.map((point) => [point.lat, point.lng]));
+    points.forEach((point) => {
+      const marker = L.marker([point.lat, point.lng])
+        .bindPopup(`<strong>${escapeHtml(point.title)}</strong><br>${escapeHtml(point.place)}<br>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`)
+        .addTo(map);
+
+      markerRefs.current.push(marker);
+    });
+
+    if (points.length === 1) {
+      map.setView([points[0].lat, points[0].lng], 15);
+    } else {
+      map.fitBounds(bounds, { padding: [36, 36] });
+    }
+  }, [points]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      mapInstanceRef.current?.invalidateSize();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [points]);
+
+  return (
+    <Card className="rounded-[2rem] border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur">
+      <CardContent className="p-4 sm:p-6">
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-5 w-5" />
+            <h2 className="text-xl font-semibold">Leaflet / OpenStreetMap</h2>
+            <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-stone-300">{points.length} pins</span>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button onClick={() => downloadBlob("field-recording-points.geojson", new Blob([JSON.stringify(buildRecordingsGeoJson(points), null, 2)], { type: "application/geo+json;charset=utf-8" }))} disabled={points.length === 0} variant="secondary" className="rounded-2xl bg-white/10 text-white hover:bg-white/20 disabled:opacity-40">
+              <Download className="mr-2 h-4 w-4" />
+              GeoJSON
+            </Button>
+            <a href={osmUrl} target="_blank" rel="noreferrer" className="inline-flex items-center justify-center rounded-2xl bg-white/10 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/20">
+              <ExternalLink className="mr-2 h-4 w-4" />
+              OpenStreetMap
+            </a>
+          </div>
+        </div>
+
+        {points.length === 0 && (
+          <div className="mb-3 rounded-3xl border border-dashed border-white/15 bg-stone-950/40 p-8 text-center text-stone-300">No saved GPS points yet.</div>
+        )}
+        <div ref={mapRef} className="h-[22rem] overflow-hidden rounded-3xl bg-stone-950/60" />
+
+        {points.length > 0 && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {points.slice(0, 6).map((point) => (
+              <div key={point.id} className="rounded-2xl bg-stone-950/50 p-3 text-xs text-stone-300">
+                <div className="truncate font-medium text-white">{point.title}</div>
+                <div className="mt-1">{point.lat.toFixed(5)}, {point.lng.toFixed(5)}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function MountainFieldRecorderPrototype() {
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -192,13 +400,7 @@ export default function MountainFieldRecorderPrototype() {
   const [audioBlob, setAudioBlob] = useState(null);
   const [error, setError] = useState("");
   const [storageStatus, setStorageStatus] = useState("読み込み中...");
-  const [deviceStatus, setDeviceStatus] = useState({
-    secure: false,
-    mediaDevices: false,
-    mediaRecorder: false,
-    mimeType: "",
-    userAgent: "",
-  });
+  const [deviceStatus, setDeviceStatus] = useState(() => getDeviceStatus());
 
   const [form, setForm] = useState({
     title: "",
@@ -213,20 +415,20 @@ export default function MountainFieldRecorderPrototype() {
   const chunksRef = useRef([]);
   const timerRef = useRef(null);
 
-  const recorderSupported = typeof window !== "undefined" && !!window.MediaRecorder && !!navigator.mediaDevices?.getUserMedia;
   const selectedTagSet = useMemo(() => new Set(form.tags), [form.tags]);
+  const mapPoints = useMemo(() => getRecordingMapPoints(recordings), [recordings]);
 
   useEffect(() => {
     let cancelled = false;
 
     const mimeType = getSupportedMimeType();
-    setDeviceStatus({
+    const deviceStatusTimer = window.setTimeout(() => setDeviceStatus({
       secure: typeof window !== "undefined" ? window.isSecureContext : false,
       mediaDevices: typeof navigator !== "undefined" ? !!navigator.mediaDevices?.getUserMedia : false,
       mediaRecorder: typeof window !== "undefined" ? !!window.MediaRecorder : false,
       mimeType: mimeType || "ブラウザ自動判定",
       userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
-    });
+    }), 0);
 
     async function restoreRecordings() {
       try {
@@ -249,7 +451,7 @@ export default function MountainFieldRecorderPrototype() {
 
         setRecordings(restored);
         setStorageStatus(restored.length > 0 ? "端末内から復元済み" : "端末内保存OK");
-      } catch (err) {
+      } catch {
         if (!cancelled) {
           setStorageStatus("保存機能エラー");
           setError("端末内保存の読み込みに失敗しました。プライベートブラウズや容量制限の可能性があります。");
@@ -261,6 +463,7 @@ export default function MountainFieldRecorderPrototype() {
 
     return () => {
       cancelled = true;
+      window.clearTimeout(deviceStatusTimer);
       stopTimer();
       setRecordings((current) => {
         current.forEach((item) => {
@@ -319,12 +522,12 @@ export default function MountainFieldRecorderPrototype() {
     }, 1000);
   };
 
-  const stopTimer = () => {
+  function stopTimer() {
     if (timerRef.current) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
     }
-  };
+  }
 
   const startRecording = async () => {
     setError("");
@@ -450,7 +653,7 @@ export default function MountainFieldRecorderPrototype() {
       setSeconds(0);
       setForm((prev) => ({ ...prev, title: "", memo: "" }));
       setStorageStatus("端末内に保存済み");
-    } catch (err) {
+    } catch {
       setStorageStatus("保存失敗");
       setError("録音データの端末内保存に失敗しました。容量不足の場合は不要な録音を削除してください。");
     }
@@ -466,7 +669,7 @@ export default function MountainFieldRecorderPrototype() {
       if (target?.url) URL.revokeObjectURL(target.url);
       setRecordings((prev) => prev.filter((item) => item.id !== id));
       setStorageStatus("削除しました");
-    } catch (err) {
+    } catch {
       setError("録音データの削除に失敗しました。");
     }
   };
@@ -537,7 +740,7 @@ export default function MountainFieldRecorderPrototype() {
       });
       setRecordings([]);
       setStorageStatus("すべて削除しました");
-    } catch (err) {
+    } catch {
       setError("録音データの一括削除に失敗しました。");
     }
   };
@@ -709,6 +912,10 @@ export default function MountainFieldRecorderPrototype() {
             </CardContent>
           </Card>
         </div>
+
+        <section className="mt-5">
+          <LeafletRecordingMap points={mapPoints} />
+        </section>
 
         <section className="mt-5">
           <Card className="rounded-[2rem] border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur">
