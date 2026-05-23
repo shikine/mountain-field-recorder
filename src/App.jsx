@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { MapPin, Mic, Square, Play, Pause, Download, Trash2, CloudSun, Tag, Navigation, Waves, Bird, Wind, Bug, Trees, Save, ListMusic, Clock, FileText, Database, ExternalLink } from "lucide-react";
+import { MapPin, Mic, Square, Play, Pause, Download, Trash2, CloudSun, Tag, Navigation, Waves, Bird, Wind, Bug, Trees, Save, ListMusic, Clock, FileText, ExternalLink } from "lucide-react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
@@ -40,14 +39,14 @@ const FIELD_TAGS = [
   { label: "虫", icon: Bug },
   { label: "森", icon: Trees },
   { label: "雨", icon: CloudSun },
-  { label: "朝", icon: Clock },
+  { label: "夜", icon: Clock },
   { label: "人工音あり", icon: Navigation },
   { label: "使える素材", icon: Save },
-  { label: "再録したい", icon: FileText },
+  { label: "要確認", icon: FileText },
 ];
 
-const WEATHER_OPTIONS = ["晴れ", "曇り", "雨", "霧", "雪", "強風", "不明"];
-const TARGET_OPTIONS = ["沢・水音", "鳥", "虫", "風", "雨", "森の環境音", "足音", "集落", "その他"];
+const WEATHER_OPTIONS = ["未設定", "晴れ", "くもり", "雨", "霧", "雪", "強風"];
+const TARGET_OPTIONS = ["沢・水音", "鳥", "虫", "風", "雨", "森の環境音", "足音", "会話", "その他"];
 
 const MIME_CANDIDATES = [
   "audio/webm;codecs=opus",
@@ -363,12 +362,12 @@ function LeafletRecordingMap({ points }) {
   }, [points]);
 
   return (
-    <Card className="rounded-[2rem] border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur">
-      <CardContent className="p-4 sm:p-6">
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+      <CardContent className="p-3 sm:p-5">
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <MapPin className="h-5 w-5" />
-            <h2 className="text-xl font-semibold">Leaflet / OpenStreetMap</h2>
+            <MapPin className="h-4 w-4" />
+            <h2 className="text-base font-semibold">地図</h2>
             <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-stone-300">{points.length} pins</span>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -384,9 +383,9 @@ function LeafletRecordingMap({ points }) {
         </div>
 
         {points.length === 0 && (
-          <div className="mb-3 rounded-3xl border border-dashed border-white/15 bg-stone-950/40 p-8 text-center text-stone-300">No saved GPS points yet.</div>
+          <div className="mb-3 border border-dashed border-white/15 bg-stone-950/40 p-4 text-center text-sm text-stone-300">No saved GPS points yet.</div>
         )}
-        <div ref={mapRef} className="h-[22rem] overflow-hidden rounded-3xl bg-stone-950/60" />
+        <div ref={mapRef} className="h-[18rem] overflow-hidden bg-stone-950/60 sm:h-[22rem]" />
 
         {points.length > 0 && (
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -420,7 +419,7 @@ export default function MountainFieldRecorderPrototype() {
     title: "",
     place: "",
     target: "沢・水音",
-    weather: "不明",
+    weather: "未設定",
     memo: "",
     tags: ["沢"],
   });
@@ -505,7 +504,7 @@ export default function MountainFieldRecorderPrototype() {
   const getLocation = () => {
     setError("");
     if (!navigator.geolocation) {
-      setLocationStatus("この端末ではGPSが使えません");
+      setLocationStatus("GPS非対応");
       return;
     }
     setLocationStatus("取得中...");
@@ -639,7 +638,7 @@ export default function MountainFieldRecorderPrototype() {
     }
 
     const createdAt = new Date();
-    const title = form.title.trim() || `${form.target} ${formatDateTime(createdAt)}`;
+    const title = form.title.trim() || [form.target, ...form.tags].filter(Boolean).join(" / ") + ` ${formatDateTime(createdAt)}`;
     const item = {
       id: crypto?.randomUUID?.() || String(Date.now()),
       title,
@@ -665,7 +664,7 @@ export default function MountainFieldRecorderPrototype() {
       setAudioBlob(null);
       setAudioUrl(null);
       setSeconds(0);
-      setForm((prev) => ({ ...prev, title: "", memo: "" }));
+      setForm((prev) => ({ ...prev, title: "", place: "", memo: "" }));
       setStorageStatus("端末内に保存済み");
     } catch {
       setStorageStatus("保存失敗");
@@ -761,226 +760,190 @@ export default function MountainFieldRecorderPrototype() {
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-50">
-      <div className="fixed inset-0 opacity-40 pointer-events-none">
-        <div className="absolute -top-32 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-emerald-500 blur-3xl" />
-        <div className="absolute bottom-0 right-0 h-80 w-80 rounded-full bg-lime-500 blur-3xl" />
-      </div>
-
-      <main className="relative mx-auto max-w-6xl px-4 py-5 sm:px-6 lg:px-8">
-        <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/10 px-3 py-1 text-xs text-stone-200 backdrop-blur">
+      <main className="mx-auto max-w-5xl px-3 py-3 sm:px-6 sm:py-5 lg:px-8">
+        <header className="mb-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-xs text-stone-400">
               <Mic className="h-3.5 w-3.5" />
-              Mountain Field Recorder / IndexedDB Prototype
+              Mountain Field Recorder
             </div>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">山録</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-stone-300 sm:text-base">
-              山・森・沢・野鳥・風の音を、録音・メモ・タグ・GPS付きで端末内に保存するフィールドレコーディング用アプリです。
-            </p>
+            <h1 className="mt-1 truncate text-xl font-semibold tracking-tight sm:text-3xl">フィールド録音</h1>
           </div>
-          <Button onClick={getLocation} className="h-12 rounded-2xl bg-white text-stone-950 hover:bg-stone-200">
-            <MapPin className="mr-2 h-4 w-4" />
-            現在地を取得
+          <Button onClick={getLocation} variant="secondary" className="h-10 shrink-0 rounded-xl px-3 text-xs">
+            <MapPin className="mr-1.5 h-4 w-4" />
+            GPS
           </Button>
         </header>
 
-        {error && <div className="mb-4 rounded-2xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">{error}</div>}
+        {error && <div className="mb-3 rounded-xl border border-red-400/30 bg-red-500/10 px-3 py-2 text-xs leading-5 text-red-100">{error}</div>}
 
-        <Card className="mb-5 rounded-[2rem] border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur">
-          <CardContent className="p-4 sm:p-5">
-            <div className="mb-3 flex items-center gap-2 font-semibold">
-              <Database className="h-4 w-4" />
-              スマホ録音診断
-            </div>
-            <div className="grid gap-2 text-xs text-stone-300 sm:grid-cols-4">
-              <div className="rounded-2xl bg-stone-950/50 p-3">HTTPS環境<br /><span className="text-base text-white">{deviceStatus.secure ? "OK" : "NG"}</span></div>
-              <div className="rounded-2xl bg-stone-950/50 p-3">マイクAPI<br /><span className="text-base text-white">{deviceStatus.mediaDevices ? "OK" : "NG"}</span></div>
-              <div className="rounded-2xl bg-stone-950/50 p-3">録音API<br /><span className="text-base text-white">{deviceStatus.mediaRecorder ? "OK" : "NG"}</span></div>
-              <div className="rounded-2xl bg-stone-950/50 p-3">保存形式<br /><span className="text-base text-white">{deviceStatus.mimeType}</span></div>
-            </div>
-            <p className="mt-3 text-xs leading-5 text-stone-400">
-              スマホで録音できない場合は、ChatGPT内のプレビューではなく、Vercel / Netlify / GitHub Pagesなどに公開したHTTPS URLをSafariまたはChromeで直接開いてください。
-            </p>
-          </CardContent>
-        </Card>
-
-        <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-          <Card className="overflow-hidden rounded-[2rem] border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur">
-            <CardContent className="p-4 sm:p-6">
-              <div className="mb-5 grid gap-3 sm:grid-cols-3">
-                <div className="rounded-3xl bg-stone-950/50 p-4">
-                  <div className="mb-1 text-xs text-stone-400">GPS</div>
-                  <div className="font-medium">{locationStatus}</div>
-                  {location && (
-                    <div className="mt-2 text-xs leading-5 text-stone-300">
-                      緯度 {location.lat.toFixed(5)}<br />
-                      経度 {location.lng.toFixed(5)}<br />
-                      精度 約{Math.round(location.accuracy)}m
-                    </div>
-                  )}
+        <section className="grid gap-3 lg:grid-cols-[1fr_0.86fr]">
+          <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+            <CardContent className="p-3 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs uppercase tracking-wide text-stone-500">Ready</div>
+                  <div className="mt-1 text-sm font-medium text-stone-200">
+                    {isRecording ? (isPaused ? "一時停止中" : "録音中") : audioBlob ? "録音完了" : "録音待機"}
+                  </div>
                 </div>
-                <div className="rounded-3xl bg-stone-950/50 p-4">
-                  <div className="mb-1 text-xs text-stone-400">録音状態</div>
-                  <div className="font-medium">{isRecording ? (isPaused ? "一時停止中" : "録音中") : audioBlob ? "録音完了" : "待機中"}</div>
-                  <div className="mt-2 text-xs text-stone-300">形式：WebM / Opus</div>
-                </div>
-                <div className="rounded-3xl bg-stone-950/50 p-4">
-                  <div className="mb-1 flex items-center gap-1 text-xs text-stone-400"><Database className="h-3.5 w-3.5" />保存</div>
-                  <div className="font-medium">{storageStatus}</div>
-                  <div className="mt-2 text-xs text-stone-300">保存件数 {recordings.length}件</div>
+                <div className="text-right">
+                  <div className="font-mono text-4xl font-semibold tabular-nums sm:text-6xl">{formatTime(seconds)}</div>
+                  <div className="mt-1 text-xs text-stone-500">WebM / Opus</div>
                 </div>
               </div>
 
-              <motion.div animate={{ scale: isRecording && !isPaused ? [1, 1.03, 1] : 1 }} transition={{ repeat: isRecording && !isPaused ? Infinity : 0, duration: 1.2 }} className="mb-5 rounded-[2rem] border border-white/10 bg-stone-950/70 p-5 text-center">
-                <div className="mx-auto mb-4 flex h-28 w-28 items-center justify-center rounded-full border border-white/10 bg-white/10 shadow-inner sm:h-36 sm:w-36">
-                  <div className={`h-16 w-16 rounded-full ${isRecording && !isPaused ? "bg-red-500" : "bg-emerald-400"}`} />
-                </div>
-                <div className="font-mono text-5xl font-semibold tracking-tight sm:text-7xl">{formatTime(seconds)}</div>
-                <div className="mt-2 text-sm text-stone-400">録音時間</div>
-              </motion.div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid grid-cols-[1fr_auto] gap-2">
                 {!isRecording ? (
-                  <Button onClick={startRecording} className="h-14 rounded-2xl bg-red-500 text-white hover:bg-red-600 sm:col-span-2">
+                  <Button onClick={startRecording} className="h-16 rounded-xl bg-red-500 text-base text-white hover:bg-red-600">
                     <Mic className="mr-2 h-5 w-5" />
-                    録音開始
+                    録音
                   </Button>
                 ) : (
-                  <Button onClick={stopRecording} className="h-14 rounded-2xl bg-white text-stone-950 hover:bg-stone-200 sm:col-span-2">
+                  <Button onClick={stopRecording} className="h-16 rounded-xl bg-white text-base text-stone-950 hover:bg-stone-200">
                     <Square className="mr-2 h-5 w-5" />
                     停止
                   </Button>
                 )}
-                <Button onClick={pauseRecording} disabled={!isRecording} variant="secondary" className="h-14 rounded-2xl bg-white/10 text-white hover:bg-white/20 disabled:opacity-40">
-                  {isPaused ? <Play className="mr-2 h-5 w-5" /> : <Pause className="mr-2 h-5 w-5" />}
-                  {isPaused ? "再開" : "一時停止"}
+                <Button onClick={pauseRecording} disabled={!isRecording} variant="secondary" className="h-16 rounded-xl px-4">
+                  {isPaused ? <Play className="h-5 w-5" /> : <Pause className="h-5 w-5" />}
                 </Button>
               </div>
 
+              <div className="mt-3 grid grid-cols-3 gap-2 text-xs text-stone-300">
+                <div className="bg-stone-900/80 p-2">
+                  <div className="text-stone-500">GPS</div>
+                  <div className="mt-1 truncate text-white">{location ? [location.lat.toFixed(4), location.lng.toFixed(4)].join(", ") : "未取得"}</div>
+                </div>
+                <div className="bg-stone-900/80 p-2">
+                  <div className="text-stone-500">精度</div>
+                  <div className="mt-1 text-white">{location?.accuracy ? Math.round(location.accuracy) + "m" : "-"}</div>
+                </div>
+                <div className="bg-stone-900/80 p-2">
+                  <div className="text-stone-500">保存</div>
+                  <div className="mt-1 text-white">{recordings.length}件</div>
+                </div>
+              </div>
+
               {audioUrl && (
-                <div className="mt-5 rounded-3xl border border-emerald-400/20 bg-emerald-400/10 p-4">
-                  <div className="mb-3 font-medium">録音プレビュー</div>
+                <div className="mt-3 border border-emerald-400/20 bg-emerald-400/10 p-3">
                   <audio src={audioUrl} controls className="w-full" />
-                  <Button onClick={saveRecording} className="mt-4 h-12 w-full rounded-2xl bg-emerald-400 text-stone-950 hover:bg-emerald-300">
+                  <Button onClick={saveRecording} className="mt-3 h-12 w-full rounded-xl bg-emerald-400 text-stone-950 hover:bg-emerald-300">
                     <Save className="mr-2 h-4 w-4" />
-                    この録音を端末内に保存
+                    保存
                   </Button>
                 </div>
               )}
             </CardContent>
           </Card>
 
-          <Card className="rounded-[2rem] border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur">
-            <CardContent className="p-4 sm:p-6">
-              <div className="mb-4 flex items-center gap-2">
-                <FileText className="h-5 w-5" />
-                <h2 className="text-xl font-semibold">録音メモ</h2>
+          <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+            <CardContent className="p-3 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <Tag className="h-4 w-4" />
+                  タグで記録
+                </div>
+                <select value={form.target} onChange={(e) => updateForm("target", e.target.value)} className="h-9 max-w-[9.5rem] border border-white/10 bg-stone-950/80 px-2 text-xs text-white outline-none ring-emerald-400/40 focus:ring-2">
+                  {TARGET_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+                </select>
               </div>
 
-              <div className="space-y-4">
-                <label className="block">
-                  <span className="mb-1 block text-sm text-stone-300">タイトル</span>
-                  <input value={form.title} onChange={(e) => updateForm("title", e.target.value)} placeholder="例：朝の沢沿いの水音" className="h-12 w-full rounded-2xl border border-white/10 bg-stone-950/60 px-4 text-white outline-none ring-emerald-400/40 placeholder:text-stone-500 focus:ring-4" />
-                </label>
-
-                <label className="block">
-                  <span className="mb-1 block text-sm text-stone-300">場所メモ</span>
-                  <input value={form.place} onChange={(e) => updateForm("place", e.target.value)} placeholder="例：富士見町 入笠山方面" className="h-12 w-full rounded-2xl border border-white/10 bg-stone-950/60 px-4 text-white outline-none ring-emerald-400/40 placeholder:text-stone-500 focus:ring-4" />
-                </label>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="mb-1 block text-sm text-stone-300">録音対象</span>
-                    <select value={form.target} onChange={(e) => updateForm("target", e.target.value)} className="h-12 w-full rounded-2xl border border-white/10 bg-stone-950/60 px-4 text-white outline-none ring-emerald-400/40 focus:ring-4">
-                      {TARGET_OPTIONS.map((option) => <option key={option}>{option}</option>)}
-                    </select>
-                  </label>
-                  <label className="block">
-                    <span className="mb-1 block text-sm text-stone-300">天気</span>
-                    <select value={form.weather} onChange={(e) => updateForm("weather", e.target.value)} className="h-12 w-full rounded-2xl border border-white/10 bg-stone-950/60 px-4 text-white outline-none ring-emerald-400/40 focus:ring-4">
-                      {WEATHER_OPTIONS.map((option) => <option key={option}>{option}</option>)}
-                    </select>
-                  </label>
-                </div>
-
-                <label className="block">
-                  <span className="mb-1 block text-sm text-stone-300">メモ</span>
-                  <textarea value={form.memo} onChange={(e) => updateForm("memo", e.target.value)} placeholder="例：風は弱め。遠くで車の音が少し入る。鳥の声は左奥から。" rows={4} className="w-full resize-none rounded-2xl border border-white/10 bg-stone-950/60 px-4 py-3 text-white outline-none ring-emerald-400/40 placeholder:text-stone-500 focus:ring-4" />
-                </label>
-
-                <div>
-                  <div className="mb-2 flex items-center gap-2 text-sm text-stone-300"><Tag className="h-4 w-4" />タグ</div>
-                  <div className="flex flex-wrap gap-2">
-                    {FIELD_TAGS.map(({ label, icon: Icon }) => {
-                      const active = selectedTagSet.has(label);
-                      return (
-                        <button key={label} onClick={() => toggleTag(label)} className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-sm transition ${active ? "border-emerald-300 bg-emerald-300 text-stone-950" : "border-white/10 bg-white/5 text-stone-200 hover:bg-white/10"}`}>
-                          <Icon className="h-3.5 w-3.5" />
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+              <div className="flex flex-wrap gap-2">
+                {FIELD_TAGS.map(({ label, icon: Icon }) => {
+                  const active = selectedTagSet.has(label);
+                  return (
+                    <button key={label} onClick={() => toggleTag(label)} className={cx("inline-flex min-h-10 items-center gap-1.5 border px-3 text-sm transition", active ? "border-emerald-300 bg-emerald-300 text-stone-950" : "border-white/10 bg-stone-900/80 text-stone-200 hover:bg-white/10")}>
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  );
+                })}
               </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs text-stone-400">天気</span>
+                  <select value={form.weather} onChange={(e) => updateForm("weather", e.target.value)} className="h-10 w-full border border-white/10 bg-stone-950/80 px-3 text-sm text-white outline-none ring-emerald-400/40 focus:ring-2">
+                    {WEATHER_OPTIONS.map((option) => <option key={option}>{option}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs text-stone-400">場所メモ</span>
+                  <input value={form.place} onChange={(e) => updateForm("place", e.target.value)} placeholder="尾根 / 沢沿い" className="h-10 w-full border border-white/10 bg-stone-950/80 px-3 text-sm text-white outline-none ring-emerald-400/40 placeholder:text-stone-600 focus:ring-2" />
+                </label>
+              </div>
+
+              <label className="mt-3 block">
+                <span className="mb-1 block text-xs text-stone-400">補助メモ</span>
+                <textarea value={form.memo} onChange={(e) => updateForm("memo", e.target.value)} placeholder="風向き、距離感、使い道など" rows={3} className="w-full resize-none border border-white/10 bg-stone-950/80 px-3 py-2 text-sm text-white outline-none ring-emerald-400/40 placeholder:text-stone-600 focus:ring-2" />
+              </label>
             </CardContent>
           </Card>
-        </div>
+        </section>
 
-        <section className="mt-5">
+        <section className="mt-3">
           <LeafletRecordingMap points={mapPoints} />
         </section>
 
-        <section className="mt-5">
-          <Card className="rounded-[2rem] border-white/10 bg-white/10 text-white shadow-2xl backdrop-blur">
-            <CardContent className="p-4 sm:p-6">
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <details className="mt-3 border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-stone-400">
+          <summary className="cursor-pointer text-stone-300">診断 / 端末保存</summary>
+          <div className="mt-2 grid gap-2 sm:grid-cols-4">
+            <div>HTTPS: <span className="text-white">{deviceStatus.secure ? "OK" : "NG"}</span></div>
+            <div>マイク: <span className="text-white">{deviceStatus.mediaDevices ? "OK" : "NG"}</span></div>
+            <div>録音API: <span className="text-white">{deviceStatus.mediaRecorder ? "OK" : "NG"}</span></div>
+            <div>形式: <span className="text-white">{deviceStatus.mimeType}</span></div>
+          </div>
+          <div className="mt-2">GPS: <span className="text-white">{locationStatus}</span> / 保存状態: <span className="text-white">{storageStatus}</span></div>
+        </details>
+
+        <section className="mt-3">
+          <Card className="border border-white/10 bg-white/[0.07] text-white shadow-xl">
+            <CardContent className="p-3 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <ListMusic className="h-5 w-5" />
-                  <h2 className="text-xl font-semibold">録音一覧</h2>
+                  <ListMusic className="h-4 w-4" />
+                  <h2 className="text-base font-semibold">録音一覧</h2>
                 </div>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button onClick={downloadMetadata} disabled={recordings.length === 0} variant="secondary" className="rounded-2xl bg-white/10 text-white hover:bg-white/20 disabled:opacity-40">
-                    <Download className="mr-2 h-4 w-4" />
-                    メモをCSV出力
+                <div className="flex gap-2">
+                  <Button onClick={downloadMetadata} disabled={recordings.length === 0} variant="secondary" className="h-9 rounded-xl px-3 text-xs">
+                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    CSV
                   </Button>
-                  <Button onClick={clearAllRecordings} disabled={recordings.length === 0} variant="secondary" className="rounded-2xl bg-white/10 text-white hover:bg-red-500/30 disabled:opacity-40">
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    全削除
+                  <Button onClick={clearAllRecordings} disabled={recordings.length === 0} variant="secondary" className="h-9 rounded-xl px-3 text-xs hover:bg-red-500/30">
+                    <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
 
               {recordings.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-white/15 bg-stone-950/40 p-8 text-center text-stone-300">まだ保存された録音はありません。録音後に「この録音を端末内に保存」を押すと、ここに並びます。</div>
+                <div className="border border-dashed border-white/15 bg-stone-950/40 p-5 text-center text-sm text-stone-400">No recordings yet.</div>
               ) : (
-                <div className="grid gap-3">
+                <div className="grid gap-2">
                   {recordings.map((item) => (
-                    <div key={item.id} className="rounded-3xl border border-white/10 bg-stone-950/50 p-4">
-                      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div key={item.id} className="border border-white/10 bg-stone-950/50 p-3">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-lg font-semibold">{item.title}</h3>
-                            <span className="rounded-full bg-white/10 px-2 py-1 text-xs text-stone-300">{formatTime(item.duration)}</span>
+                            <h3 className="truncate text-sm font-semibold">{item.title}</h3>
+                            <span className="bg-white/10 px-2 py-1 text-xs text-stone-300">{formatTime(item.duration)}</span>
                           </div>
-                          <div className="mt-1 text-sm text-stone-400">{formatDateTime(item.createdAt)} / {item.target} / {item.weather}{item.place ? ` / ${item.place}` : ""}</div>
-                          {item.location && <div className="mt-1 text-xs text-stone-500">GPS: {item.location.lat.toFixed(5)}, {item.location.lng.toFixed(5)}</div>}
-                          {item.memo && <p className="mt-3 text-sm leading-6 text-stone-300">{item.memo}</p>}
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {item.tags.map((tag) => <span key={tag} className="rounded-full bg-emerald-300/15 px-2.5 py-1 text-xs text-emerald-100">#{tag}</span>)}
+                          <div className="mt-1 text-xs text-stone-400">{formatDateTime(item.createdAt)} / {item.target} / {item.weather}{item.place ? " / " + item.place : ""}</div>
+                          {item.memo && <p className="mt-2 text-sm leading-5 text-stone-300">{item.memo}</p>}
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {item.tags.map((tag) => <span key={tag} className="bg-emerald-300/15 px-2 py-1 text-xs text-emerald-100">#{tag}</span>)}
                           </div>
                         </div>
-                        <div className="flex shrink-0 gap-2">
-                          <Button onClick={() => downloadRecording(item)} className="rounded-2xl bg-white text-stone-950 hover:bg-stone-200">
-                            <Download className="mr-2 h-4 w-4" />
-                            DL
+                        <div className="flex shrink-0 gap-1.5">
+                          <Button onClick={() => downloadRecording(item)} className="h-9 rounded-xl px-3 text-xs">
+                            <Download className="h-3.5 w-3.5" />
                           </Button>
-                          <Button onClick={() => deleteRecording(item.id)} variant="secondary" className="rounded-2xl bg-white/10 text-white hover:bg-red-500/30">
-                            <Trash2 className="h-4 w-4" />
+                          <Button onClick={() => deleteRecording(item.id)} variant="secondary" className="h-9 rounded-xl px-3 hover:bg-red-500/30">
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </div>
-                      <audio src={item.url} controls className="mt-4 w-full" />
+                      <audio src={item.url} controls className="mt-3 w-full" />
                     </div>
                   ))}
                 </div>
@@ -988,10 +951,6 @@ export default function MountainFieldRecorderPrototype() {
             </CardContent>
           </Card>
         </section>
-
-        <footer className="mt-6 rounded-[2rem] border border-white/10 bg-white/5 p-4 text-xs leading-6 text-stone-400">
-          実運用メモ：スマホで使う場合はHTTPS環境が必要です。録音データはIndexedDBで端末内に保存されるため、同じブラウザで開き直すと復元されます。iPhoneではストレージ容量やSafariの設定により、長期間放置したデータが消える可能性があります。大事な録音はDLボタンで音声ファイルを外部保存してください。
-        </footer>
       </main>
     </div>
   );
