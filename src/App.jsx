@@ -224,6 +224,7 @@ function getRecordingMapPoints(recordings) {
       lat: item.location.lat,
       lng: item.location.lng,
       createdAt: item.createdAt,
+      audioUrl: item.url,
     }));
 }
 
@@ -269,6 +270,19 @@ function buildRecordingsGeoJson(points) {
       },
     })),
   };
+}
+
+function buildMapPopup(point) {
+  const audio = point.audioUrl
+    ? `<audio controls preload="none" src="${escapeHtml(point.audioUrl)}" style="display:block;width:220px;margin-top:8px"></audio>`
+    : "";
+
+  return [
+    `<strong>${escapeHtml(point.title)}</strong>`,
+    escapeHtml(point.place),
+    `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`,
+    audio,
+  ].filter(Boolean).join("<br>");
 }
 
 function downloadBlob(filename, blob) {
@@ -327,7 +341,7 @@ function LeafletRecordingMap({ points }) {
     const bounds = L.latLngBounds(points.map((point) => [point.lat, point.lng]));
     points.forEach((point) => {
       const marker = L.marker([point.lat, point.lng])
-        .bindPopup(`<strong>${escapeHtml(point.title)}</strong><br>${escapeHtml(point.place)}<br>${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`)
+        .bindPopup(buildMapPopup(point), { maxWidth: 260 })
         .addTo(map);
 
       markerRefs.current.push(marker);
